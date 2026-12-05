@@ -39,6 +39,9 @@ func Report() {
 	printStreak(os.Stdout, foods, logs, today)
 
 	fmt.Println()
+	printMonths(os.Stdout, foods, logs, today)
+
+	fmt.Println()
 	printToday(os.Stdout, foods, logs, today)
 }
 
@@ -116,7 +119,36 @@ func printToday(out io.Writer, foods []Food, entries []Log, today time.Time) {
 	fmt.Fprintf(out, "  Salt       %s%7.2f g%s (5)\n", c.Salt, total.Salt, Reset)
 }
 
+func printMonths(out io.Writer, foods []Food, entries []Log, today time.Time) {
+	fmt.Fprintln(out, Bold+fmt.Sprintf("Green days, last %d months", reportMonths)+Reset)
+
+	y, m, _ := today.Local().Date()
+
+	for i := reportMonths - 1; i >= 0; i-- {
+		// time.Date normalizes months below 1 into the previous year
+		first := time.Date(y, m-time.Month(i), 1, 12, 0, 0, 0, time.Local)
+		daysInMonth := first.AddDate(0, 1, -1).Day()
+
+		green := 0
+		for d := 0; d < daysInMonth; d++ {
+			if isGreenDay(foods, logsOn(entries, first.AddDate(0, 0, d))) {
+				green++
+			}
+		}
+
+		fmt.Fprintf(out, "  %-10s %s%2d%s/%d\n",
+			monthNames[first.Month()-1], Bold+Green, green, Reset, daysInMonth)
+	}
+}
+
 /* Helper functions */
+
+const reportMonths = 5 // number of months shown (current month included)
+
+var monthNames = [...]string{
+	"jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
+	"juuli", "august", "september", "oktoober", "november", "detsember",
+}
 
 type Totals struct {
 	Kcal, Protein, Carbs, Fat, Fiber, Sugar, Salt float64
@@ -205,4 +237,11 @@ func clearScreen() {
 	if err := cmd.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error clearing screen:", err)
 	}
+}
+
+func isGreenDay(foods []Food, list []Log) bool {
+	if len(list) == 0 {
+		return false // nothing logged doesn't count
+	}
+	return levelsOf(sumEntries(foods, list)).Kcal == Bold+Green
 }
