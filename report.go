@@ -124,6 +124,14 @@ func printMonths(out io.Writer, foods []Food, entries []Log, today time.Time) {
 
 	y, m, _ := today.Local().Date()
 
+	// find the first logged day
+	start := today
+	for _, e := range entries {
+		if e.Time.Before(start) {
+			start = e.Time
+		}
+	}
+
 	for i := reportMonths - 1; i >= 0; i-- {
 		// time.Date normalizes months below 1 into the previous year
 		first := time.Date(y, m-time.Month(i), 1, 12, 0, 0, 0, time.Local)
@@ -131,7 +139,17 @@ func printMonths(out io.Writer, foods []Food, entries []Log, today time.Time) {
 
 		green := 0
 		for d := 0; d < daysInMonth; d++ {
-			if isGreenDay(foods, logsOn(entries, first.AddDate(0, 0, d))) {
+			day := first.AddDate(0, 0, d)
+
+			if day.After(today) && !sameDay(day, today) {
+				break // future days
+			}
+			if day.Before(start) && !sameDay(day, start) {
+				continue // before you started logging
+			}
+
+			list := logsOn(entries, day)
+			if len(list) == 0 || isGreenDay(foods, list) {
 				green++
 			}
 		}
