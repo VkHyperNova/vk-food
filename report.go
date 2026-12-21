@@ -120,7 +120,15 @@ func printToday(out io.Writer, foods []Food, entries []Log, today time.Time) {
 }
 
 func printMonths(out io.Writer, foods []Food, entries []Log, today time.Time) {
-	fmt.Fprintln(out, Bold+fmt.Sprintf("Green days, last %d months", reportMonths)+Reset)
+
+	const reportMonths = 5 // number of months shown (current month included)
+
+	var monthNames = [...]string{
+		"jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
+		"juuli", "august", "september", "oktoober", "november", "detsember",
+	}
+
+	fmt.Fprintln(out, Bold+fmt.Sprintf("Green / yellow / red days, last %d months", reportMonths)+Reset)
 
 	y, m, _ := today.Local().Date()
 
@@ -137,7 +145,7 @@ func printMonths(out io.Writer, foods []Food, entries []Log, today time.Time) {
 		first := time.Date(y, m-time.Month(i), 1, 12, 0, 0, 0, time.Local)
 		daysInMonth := first.AddDate(0, 1, -1).Day()
 
-		green := 0
+		green, yellow, red := 0, 0, 0
 		for d := 0; d < daysInMonth; d++ {
 			day := first.AddDate(0, 0, d)
 
@@ -148,25 +156,27 @@ func printMonths(out io.Writer, foods []Food, entries []Log, today time.Time) {
 				continue // before you started logging
 			}
 
-			list := logsOn(entries, day)
-			if len(list) == 0 || isGreenDay(foods, list) {
+			// a day with nothing logged sums to 0 kcal, so it counts as green
+			switch levelsOf(sumEntries(foods, logsOn(entries, day))).Kcal {
+			case Bold + Red:
+				red++
+			case Bold + Yellow:
+				yellow++
+			default:
 				green++
 			}
 		}
 
-		fmt.Fprintf(out, "  %-10s %s%2d%s/%d\n",
-			monthNames[first.Month()-1], Bold+Green, green, Reset, daysInMonth)
+		fmt.Fprintf(out, "  %-10s %s%2d%s  %s%2d%s  %s%2d%s  /%d\n",
+			monthNames[first.Month()-1],
+			Bold+Green, green, Reset,
+			Bold+Yellow, yellow, Reset,
+			Bold+Red, red, Reset,
+			daysInMonth)
 	}
 }
 
 /* Helper functions */
-
-const reportMonths = 5 // number of months shown (current month included)
-
-var monthNames = [...]string{
-	"jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
-	"juuli", "august", "september", "oktoober", "november", "detsember",
-}
 
 type Totals struct {
 	Kcal, Protein, Carbs, Fat, Fiber, Sugar, Salt float64
